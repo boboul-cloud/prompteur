@@ -10,14 +10,40 @@ final class SpeechEngine: NSObject {
     var onFinish: (() -> Void)?
     /// Appel, Siri… : la lecture doit se mettre en pause.
     var onInterruption: (() -> Void)?
+    /// Une voix s'est révélée muette (son identifiant) ; une autre prend le relais.
+    var onSilentVoice: ((String) -> Void)?
+    /// Aucune voix française ne parle ici : la lecture continue sans voix.
+    var onVoiceUnavailable: (() -> Void)?
 
-    private let synth = AVSpeechSynthesizer()
+    /// Voix qui démarrent puis « terminent » sans rien prononcer. Sur Mac, la
+    /// voix améliorée téléchargée dans macOS reste muette dans l'app iPad : sans
+    /// cette parade, le lecteur croyait la lecture finie et filait au bout du
+    /// texte. Repérées à l'usage, écartées jusqu'à la fin de la session.
+    private(set) static var silentVoiceIDs: Set<String> = []
+
+    private var synth = AVSpeechSynthesizer()
     /// Énoncés en file → position (UTF-16) de leur début dans le texte.
     private var queued: [ObjectIdentifier: Int] = [:]
     private var lastQueued: ObjectIdentifier?
     private weak var document: PrompterDocument?
     private var isOneShot = false
     private var current: ObjectIdentifier? { lastQueued }
+
+    /// Dernière demande, pour la rejouer avec une autre voix si celle-ci est muette.
+    private enum Request {
+        case document(from: Int, to: Int?, wordsPerMinute: Double, voiceID: String)
+        case preview(String, wordsPerMinute: Double, voiceID: String)
+        var voiceID: String {
+            switch self {
+            case .document(_, _, _, let id), .preview(_, _, let id): return id
+            }
+        }
+    }
+    private var request: Request?
+    private var voiceInUse: String?
+    /// Vrai dès que la voix a prononcé un mot de la demande en cours.
+    private var heardAny = false
+    private var attempts = 0
 
     private var interruptionObserver: NSObjectProtocol?
 
@@ -49,15 +75,27 @@ final class SpeechEngine: NSObject {
     /// après chaque phrase ; aux plus lentes, elle lit mot à mot.
     func speak(_ doc: PrompterDocument, from word: Int, to endWord: Int? = nil,
                wordsPerMinute: Double, voiceID: String) {
+        attempts = 0
+        enqueue(doc, from: word, to: endWord, wordsPerMinute: wordsPerMinute, voiceID: voiceID)
+    }
+
+    private func enqueue(_ doc: PrompterDocument, from word: Int, to endWord: Int?,
+                         wordsPerMinute: Double, voiceID: String) {
         stop()
         guard doc.words.indices.contains(word) else { onFinish?(); return }
         let last = min(endWord ?? doc.words.count, doc.words.count) - 1
         guard last >= word else { onFinish?(); return }
 
+        let voice = Self.voice(for: voiceID)
+        if voice.map({ Self.silentVoiceIDs.contains($0.identifier) }) ?? false {
+            onVoiceUnavailable?()
+            return
+        }
         AudioSession.activate()
         document = doc
         isOneShot = false
-        let voice = Self.voice(for: voiceID)
+        request = .document(from: word, to: endWord, wordsPerMinute: wordsPerMinute, voiceID: voiceID)
+        voiceInUse = voice?.identifier
         let rate = Self.rate(forWordsPerMinute: wordsPerMinute)
         let ns = doc.text as NSString
         for chunk in Self.chunks(doc, from: word, through: last, wordsPerMinute: wordsPerMinute) {
@@ -104,14 +142,23 @@ final class SpeechEngine: NSObject {
         return out
     }
 
-    /// Lecture ponctuelle (test de voix), sans suivi.
+    /// Lecture ponctuelle (test de voix, mot touché), sans suivi.
     func preview(_ text: String, voiceID: String, wordsPerMinute: Double) {
+        attempts = 0
+        enqueuePreview(text, voiceID: voiceID, wordsPerMinute: wordsPerMinute)
+    }
+
+    private func enqueuePreview(_ text: String, voiceID: String, wordsPerMinute: Double) {
         stop()
+        let voice = Self.voice(for: voiceID)
+        if voice.map({ Self.silentVoiceIDs.contains($0.identifier) }) ?? false { return }
         AudioSession.activate()
         let u = AVSpeechUtterance(string: text)
-        u.voice = Self.voice(for: voiceID)
+        u.voice = voice
         u.rate = Self.rate(forWordsPerMinute: wordsPerMinute)
         isOneShot = true
+        request = .preview(text, wordsPerMinute: wordsPerMinute, voiceID: voiceID)
+        voiceInUse = voice?.identifier
         let id = ObjectIdentifier(u)
         queued[id] = 0
         lastQueued = id
@@ -121,8 +168,43 @@ final class SpeechEngine: NSObject {
     func stop() {
         queued.removeAll()
         lastQueued = nil
+        request = nil
+        voiceInUse = nil
+        heardAny = false
         // Sans condition : juste après speak(), isSpeaking peut encore être faux.
         synth.stopSpeaking(at: .immediate)
+    }
+
+    /// La voix a « fini » sans prononcer un mot : on l'écarte et on rejoue la
+    /// même demande avec la meilleure voix suivante.
+    private func retryAfterSilence() {
+        if let silent = voiceInUse {
+            Self.silentVoiceIDs.insert(silent)
+            onSilentVoice?(silent)
+        }
+        let pending = request
+        let oneShot = isOneShot
+        attempts += 1
+        // Synthèse neuve : arrêter l'ancienne pendant qu'elle traite la voix
+        // muette annule aussi ce qu'on lui confie juste après (vu sur Mac).
+        synth.delegate = nil
+        synth.stopSpeaking(at: .immediate)
+        synth = AVSpeechSynthesizer()
+        synth.delegate = self
+        guard let pending, attempts <= 3, voiceInUse != nil,
+              let next = Self.voice(for: pending.voiceID),
+              !Self.silentVoiceIDs.contains(next.identifier) else {
+            stop()
+            if !oneShot { onVoiceUnavailable?() }
+            return
+        }
+        switch pending {
+        case let .document(from, to, wpm, id):
+            guard let doc = document else { stop(); return }
+            enqueue(doc, from: from, to: to, wordsPerMinute: wpm, voiceID: id)
+        case let .preview(text, wpm, id):
+            enqueuePreview(text, voiceID: id, wordsPerMinute: wpm)
+        }
     }
 
     // MARK: Correspondances
@@ -145,13 +227,27 @@ final class SpeechEngine: NSObject {
             .sorted { a, b in
                 if a.quality != b.quality { return a.quality.rawValue > b.quality.rawValue }
                 if (a.language == "fr-FR") != (b.language == "fr-FR") { return a.language == "fr-FR" }
+                // À qualité égale, les voix Eloquence (Eddy, Flo, Grandma…) après
+                // les voix habituelles (Thomas, Amélie).
+                if isEloquence(a) != isEloquence(b) { return !isEloquence(a) }
                 return a.name < b.name
             }
     }
 
+    private static func isEloquence(_ v: AVSpeechSynthesisVoice) -> Bool {
+        v.identifier.contains(".eloquence.")
+    }
+
+    /// La voix choisie, ou la meilleure voix française qui parle vraiment.
     static func voice(for identifier: String) -> AVSpeechSynthesisVoice? {
-        if !identifier.isEmpty, let v = AVSpeechSynthesisVoice(identifier: identifier) { return v }
-        return frenchVoices.first ?? AVSpeechSynthesisVoice(language: "fr-FR")
+        if !identifier.isEmpty, !silentVoiceIDs.contains(identifier),
+           let v = AVSpeechSynthesisVoice(identifier: identifier) { return v }
+        return frenchVoices.first { !silentVoiceIDs.contains($0.identifier) }
+            ?? AVSpeechSynthesisVoice(language: "fr-FR")
+    }
+
+    static func isSilent(_ voice: AVSpeechSynthesisVoice) -> Bool {
+        silentVoiceIDs.contains(voice.identifier)
     }
 
     static func displayName(_ voice: AVSpeechSynthesisVoice) -> String {
@@ -169,13 +265,20 @@ final class SpeechEngine: NSObject {
     // MARK: Rappels (sur le fil principal)
 
     fileprivate func handleWord(at location: Int, utterance id: ObjectIdentifier) {
-        guard !isOneShot, let base = queued[id], let doc = document,
+        guard let base = queued[id] else { return }
+        heardAny = true
+        guard !isOneShot, let doc = document,
               let w = doc.wordIndex(atUTF16: base + location) else { return }
         onWord?(w)
     }
 
     fileprivate func handleFinish(utterance id: ObjectIdentifier) {
-        guard queued.removeValue(forKey: id) != nil, id == lastQueued else { return }
+        guard queued.removeValue(forKey: id) != nil else { return }
+        if !heardAny {
+            retryAfterSilence()
+            return
+        }
+        guard id == lastQueued else { return }
         lastQueued = nil
         if !isOneShot { onFinish?() }
     }

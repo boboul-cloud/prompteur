@@ -8,6 +8,7 @@ struct ReaderSettingsView: View {
     @Environment(\.readerProfile) private var profile
     @State private var voices: [AVSpeechSynthesisVoice] = []
     @State private var tester = SpeechEngine()
+    @State private var silentNote: String?
     @State private var c1 = Color.blue
     @State private var c2 = Color.red
 
@@ -72,7 +73,8 @@ struct ReaderSettingsView: View {
                     Picker("Voix", selection: s.voiceID) {
                         Text("Automatique").tag("")
                         ForEach(voices, id: \.identifier) { v in
-                            Text(SpeechEngine.displayName(v)).tag(v.identifier)
+                            Text(SpeechEngine.displayName(v) + (SpeechEngine.isSilent(v) ? " · muette ici" : ""))
+                                .tag(v.identifier)
                         }
                     }
                     Button {
@@ -82,10 +84,15 @@ struct ReaderSettingsView: View {
                     } label: {
                         Label("Écouter cette voix", systemImage: "play.circle.fill")
                     }
+                    if let silentNote {
+                        Text(silentNote)
+                            .font(.footnote)
+                            .foregroundStyle(.orange)
+                    }
                 } header: {
                     Text("Voix")
                 } footer: {
-                    Text("Quand la voix est activée, c'est elle qui fait avancer le texte, mot à mot. Des voix de meilleure qualité s'installent dans Réglages › Accessibilité › Contenu énoncé › Voix.")
+                    Text(voiceFooter)
                 }
 
                 Section {
@@ -124,6 +131,11 @@ struct ReaderSettingsView: View {
             }
             .onAppear {
                 voices = SpeechEngine.frenchVoices
+                tester.onSilentVoice = { id in
+                    let name = AVSpeechSynthesisVoice(identifier: id)?.name ?? "Cette voix"
+                    silentNote = "« \(name) » ne parle pas dans l'app sur cet appareil : une autre voix la remplace."
+                    voices = SpeechEngine.frenchVoices
+                }
                 c1 = Color(hex: s.wrappedValue.customColor1)
                 c2 = Color(hex: s.wrappedValue.customColor2)
             }
@@ -132,6 +144,14 @@ struct ReaderSettingsView: View {
         .presentationDetents([.medium, .large])
         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         .tint(Palette.onAir)
+    }
+
+    private var voiceFooter: String {
+        let base = "Quand la voix est activée, c'est elle qui fait avancer le texte, mot à mot."
+        if ProcessInfo.processInfo.isiOSAppOnMac {
+            return base + " Sur Mac, certaines voix téléchargées (« améliorées », « premium ») restent muettes dans l'app : bobprompt passe alors à une autre voix française."
+        }
+        return base + " Des voix de meilleure qualité s'installent dans Réglages › Accessibilité › Contenu énoncé › Voix."
     }
 
     private var paletteChooser: some View {

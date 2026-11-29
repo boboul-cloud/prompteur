@@ -100,6 +100,7 @@ final class PrompterEngine {
         s.onWord = { [weak self] w in self?.voiceReached(word: w) }
         s.onFinish = { [weak self] in self?.voiceFinished() }
         s.onInterruption = { [weak self] in self?.pause() }
+        s.onVoiceUnavailable = { [weak self] in self?.voiceUnavailable() }
         speechStorage = s
         return s
     }
@@ -366,6 +367,17 @@ final class PrompterEngine {
         }
         voiceTarget = timeline.total
         voiceCeiling = timeline.total
+    }
+
+    /// Aucune voix ne parle sur cet appareil : le texte défile à la vitesse
+    /// choisie, et « Écouter la phrase » s'arrête là.
+    private func voiceUnavailable() {
+        guard voiceGuided else { return }
+        voiceGuided = false
+        if oneSentenceEnd != nil {
+            oneSentenceEnd = nil
+            phase = .paused
+        }
     }
 
     // MARK: - Image par image

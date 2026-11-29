@@ -2,9 +2,10 @@
 
 Version **2.0.1**, build **9** · identifiant du bundle `com.bobprompt.app`.
 
-Correctif : sur Mac (l'app iPad installée depuis l'App Store sur un Mac à
-puce Apple), la 2.0 se fermait dès qu'on ouvrait un texte. Rien d'autre ne
-change.
+Correctifs, surtout pour le Mac (l'app iPad installée depuis l'App Store sur
+un Mac à puce Apple) : la 2.0 se fermait dès qu'on ouvrait un texte ; et,
+voix activée, le texte filait jusqu'au bout en quelques secondes quand la
+voix choisie restait muette. Interface inchangée.
 
 AgentDouble ne traite pas les apps déjà publiées : cette feuille sert à
 saisir la mise à jour **à la main**. Chaque bloc se copie tel quel (texte
@@ -25,22 +26,26 @@ brut, sans mise en forme).
 | Confidentialité, classification par âge | inchangées |
 | URL assistance / confidentialité | inchangées |
 
-## 2. Nouveautés (238/4000)
+## 2. Nouveautés (608/4000)
 
 ```
-Correction pour Mac : sur les Mac équipés d'une puce Apple, l'application se fermait dès qu'on ouvrait un texte. C'est réparé, la lecture s'ouvre normalement, dans le Coin lecture comme dans le Studio.
+CORRECTIONS POUR MAC
+• Sur les Mac équipés d'une puce Apple, l'application se fermait dès qu'on ouvrait un texte. C'est réparé, dans le Coin lecture comme dans le Studio.
+• Voix activée, le texte pouvait défiler d'un coup jusqu'à la fin quand la voix choisie restait muette (c'est le cas de certaines voix téléchargées dans macOS). bobprompt passe maintenant à une autre voix française, et le texte avance au rythme de la voix, mot à mot.
 
-Sur iPhone et iPad, rien ne change.
+SUR IPHONE ET IPAD
+• Le réglage de voix « Automatique » préfère maintenant Thomas ou Amélie aux voix Eloquence (Eddy, Flo…) quand aucune voix améliorée n'est installée.
 ```
 
-## 3. Notes pour l'examinateur (1515/4000)
+## 3. Notes pour l'examinateur (1736/4000)
 
 ```
-bobprompt 2.0.1 corrige un plantage sur Mac (app iPad sur Mac à puce Apple) : en 2.0, ouvrir un texte faisait quitter l'application. Rien d'autre ne change : même interface, même achat intégré.
+bobprompt 2.0.1 corrige deux problèmes vus sur Mac (app iPad sur Mac à puce Apple) : en 2.0, ouvrir un texte faisait quitter l'application ; et, voix activée, une voix restée muette faisait défiler tout le texte en quelques secondes. Même interface, même achat intégré.
 
-VÉRIFIER LA CORRECTION (sur Mac, iPhone ou iPad)
+VÉRIFIER LES CORRECTIONS (sur Mac, iPhone ou iPad)
 1. Sur l'accueil, touchez « Coin lecture », puis l'histoire « Le dragon qui avait peur du noir » : la lecture s'ouvre en plein écran. Le gros bouton jaune Lecture fait tomber les mots un à un sur le nuage.
 2. Revenez à l'accueil, touchez « Studio prompteur », puis un exemple : la lecture s'ouvre. En bas, le bouton de style ouvre le choix des styles, le bouton « Aa » ouvre les réglages de lecture.
+3. Dans ces réglages, activez « Lire à voix haute », fermez avec OK, puis lancez la lecture : le texte avance au rythme de la voix, mot à mot.
 
 ACHAT INTÉGRÉ
 « bobprompt Premium » (com.bobprompt.premium), non consommable, inchangé : 50 textes au lieu de 2. La page Premium s'ouvre par la couronne en haut de l'accueil ou du Studio, ou en créant un troisième texte. « Restaurer mes achats » est sur cette même page.
@@ -64,12 +69,13 @@ pour examen. Formulaire : developer.apple.com/contact/app-store/?topic=expedite
 d'explication (en anglais, langue de l'équipe d'examen) :
 
 ```
-Version 2.0.1 fixes a crash in version 2.0 on Apple silicon Macs (iPad app on Mac): the app quits every time a text is opened, so the app cannot be used on Mac at all. The fix is limited to this crash; nothing else changes.
+Version 2.0.1 fixes a crash in version 2.0 on Apple silicon Macs (iPad app on Mac): the app quits every time a text is opened, so the app cannot be used on Mac at all. The update fixes this crash and a related Mac issue where read-aloud mode skipped to the end of the text when the selected voice stayed silent. No other changes.
 ```
 
 (En français : la 2.0.1 corrige un plantage de la 2.0 sur Mac, à chaque
-ouverture de texte ; l'app y est inutilisable ; la correction se limite à ce
-plantage.)
+ouverture de texte, qui rend l'app inutilisable sur Mac ; elle corrige aussi
+la lecture à voix haute qui filait au bout du texte quand la voix restait
+muette. Rien d'autre ne change.)
 
 ## 5. En attendant la sortie (facultatif)
 
@@ -81,6 +87,8 @@ installée la gardent dans les deux cas.
 
 ## 6. Ce qui a été corrigé (pour mémoire)
 
+### Plantage à l'ouverture d'un texte (Mac)
+
 - Cause : sur Mac, SwiftUI construit le lecteur plein écran avant de lui
   transmettre l'environnement de la fenêtre ; le lecteur ne trouvait pas la
   liste des textes et l'app s'arrêtait (« No Observable object of type
@@ -91,12 +99,41 @@ installée la gardent dans les deux cas.
   enfants/studio.
 - Vérification : nouveau test `PresentationTests` (ouvre un texte en Coin
   lecture et en Studio, et chaque feuille) ; il plantait sur Mac avant la
-  correction. Les 36 tests passent sur Mac (« Designed for iPad ») et sur
-  simulateur iPhone.
+  correction.
+
+### Voix muette : le texte filait au bout (Mac)
+
+- Constat (capture du 29 novembre 2026) : Studio, voix activée,
+  « Automatique », 18 mots/min ; 70 mots « lus » en 3 s (1301 mots/min).
+- Cause : « Automatique » prend la meilleure voix française, ici
+  « Thomas (premium) », voix améliorée téléchargée dans macOS. Dans l'app
+  iPad sur Mac, elle démarre puis « termine » en 0,1 à 0,2 s sans rien
+  prononcer. Le lecteur, guidé par la voix, croyait la lecture finie et
+  filait au bout. Les 18 autres voix françaises du Mac (Thomas standard,
+  Amélie, Eddy, Flo…) parlent normalement.
+- Correction (`SpeechEngine`) : une voix qui « finit » sans avoir prononcé un
+  mot est écartée pour la session ; la même lecture reprend aussitôt avec la
+  meilleure voix suivante, sur une synthèse neuve (l'ancienne, arrêtée en
+  plein traitement de la voix muette, annulait aussi la reprise). Si aucune
+  voix ne parle, le texte défile à la vitesse choisie. Même parade pour
+  « Écouter cette voix » et le mot touché du Coin lecture.
+- Réglages : une voix repérée muette porte la mention « muette ici », un
+  message le signale après l'essai ; sur Mac, l'aide sous la section Voix
+  l'explique (au lieu de renvoyer aux réglages de l'iPhone).
+- « Automatique » : à qualité égale, Thomas ou Amélie avant les voix
+  Eloquence (Eddy, Flo…). Sur iPhone sans voix améliorée, c'était Eddy.
+- Vérification : nouveau test `VoiceTests` (voix activée, 18 mots/min : le
+  texte n'est pas au bout après 2 s) ; il échouait sur Mac avant la
+  correction. Trace sur Mac : voix muette écartée en 0,07 s, Thomas
+  standard reprend à 0,29 s, puis mot à mot jusqu'au bout.
+
+Les 37 tests passent sur Mac (« Designed for iPad ») et sur simulateur
+iPhone.
 
 ## 7. À vérifier avant d'envoyer
 
 - [ ] Dans Xcode, sur ton Mac : destination « My Mac (Designed for iPad) », ouvrir un texte du Coin lecture et un du Studio, ouvrir les réglages et les styles depuis la lecture : rien ne plante
+- [ ] Toujours sur le Mac : Studio, « Aa » › Voix › « Automatique », « Écouter cette voix » (une voix parle), puis lecture voix activée à 18 mots/min : le texte suit la voix, sans filer au bout
 - [ ] Version 2.0.1 créée dans App Store Connect (« + » à côté de « App iOS »), build 9 envoyé depuis Xcode (Product › Archive)
 - [ ] Nouveautés collées, notes pour l'examinateur remplacées
 - [ ] « Apps iPhone et iPad sur Mac à puce Apple » coché dans Tarifs et disponibilité
