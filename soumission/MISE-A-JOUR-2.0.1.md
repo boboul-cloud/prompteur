@@ -2,28 +2,21 @@
 
 Version **2.0.1**, build **10** · identifiant du bundle `com.bobprompt.app`.
 
-> **Le build 9 ne suffit pas.** Il corrige le plantage à l'ouverture d'un
-> texte, mais pas la voix muette (section 6). C'est le **build 10** qui doit
-> partir avec la version 2.0.1 : voir « Remplacer le build 9 » ci-dessous.
+> **Le build 9 ne suffit pas.** Il est arrivé dans App Store Connect mais
+> n'a pas été soumis ; il corrige le plantage à l'ouverture d'un texte, pas
+> la voix muette (section 6). C'est le **build 10** qui part avec la 2.0.1.
+> Le build 9 reste inutilisé dans App Store Connect : rien à faire, il
+> n'ira pas sur l'App Store.
 
-## Remplacer le build 9 par le build 10
+## Envoyer le build 10
 
 1. Xcode › Product › Archive, puis « Distribute App » › App Store Connect :
    le build 10 arrive dans App Store Connect (traitement de quelques
    minutes à une heure, un courriel d'Apple le signale).
-2. Si la version 2.0.1 est **« En attente d'examen »** ou **« En cours
-   d'examen »** avec le build 9 : page de la version 2.0.1 › **« Retirer
-   de l'examen »** (elle repasse en préparation, rien n'est perdu).
-3. Section « Build » de la version 2.0.1 : retirer le build 9 (icône moins
-   au survol), « + », choisir le **build 10**.
-4. Vérifier les Nouveautés et les notes pour l'examinateur (sections 2 et
-   3 : elles parlent maintenant aussi de la voix), puis « Soumettre pour
-   examen ».
-5. Si la 2.0.1 n'a pas encore été soumise : étapes 1, 3 et 4 seulement.
-6. Si la 2.0.1 est déjà **acceptée** (« En attente de publication par le
-   développeur ») : « Rejeter cette version » sur sa page, puis étapes 3
-   et 4. Si elle est déjà **en vente** avec le build 9 : il faudra une
-   version 2.0.2 avec ces corrections ; dis-le-moi et je la prépare.
+2. Version 2.0.1, section « Build » : si le build 9 y est déjà rattaché, le
+   retirer (icône moins au survol) ; « + », choisir le **build 10**.
+3. Coller les Nouveautés et les notes pour l'examinateur (sections 2 et 3),
+   puis « Soumettre pour examen ».
 
 Correctifs, surtout pour le Mac (l'app iPad installée depuis l'App Store sur
 un Mac à puce Apple) : la 2.0 se fermait dès qu'on ouvrait un texte ; et,
@@ -157,7 +150,7 @@ iPhone.
 
 - [ ] Dans Xcode, sur ton Mac : destination « My Mac (Designed for iPad) », ouvrir un texte du Coin lecture et un du Studio, ouvrir les réglages et les styles depuis la lecture : rien ne plante
 - [ ] Toujours sur le Mac : Studio, « Aa » › Voix › « Automatique », « Écouter cette voix » (une voix parle), puis lecture voix activée à 18 mots/min : le texte suit la voix, sans filer au bout
-- [ ] Version 2.0.1 créée dans App Store Connect (« + » à côté de « App iOS »), **build 10** choisi dans la version (le build 9 retiré)
+- [ ] Version 2.0.1 créée dans App Store Connect (« + » à côté de « App iOS »), **build 10** choisi dans la version (pas le 9)
 - [ ] Nouveautés collées, notes pour l'examinateur remplacées
 - [ ] « Apps iPhone et iPad sur Mac à puce Apple » coché dans Tarifs et disponibilité
 - [ ] Après publication : mettre à jour l'app sur ton Mac depuis l'App Store et ouvrir un texte
