@@ -48,6 +48,8 @@ struct RootView: View {
     @Environment(AppRouter.self) private var router
     @Environment(ScriptStore.self) private var store
     @Environment(SettingsStore.self) private var settings
+    @Environment(RewardStore.self) private var rewards
+    @Environment(PurchaseManager.self) private var purchases
 
     var body: some View {
         @Bindable var router = router
@@ -64,7 +66,15 @@ struct RootView: View {
                 }
         }
         .fullScreenCover(item: $router.reading) { r in
+            // Sur Mac (app iPad), SwiftUI construit le plein écran avant de lui
+            // transmettre l'environnement de la fenêtre : sans ces lignes, ouvrir
+            // un texte plantait (« No Observable object of type ScriptStore »).
             ReaderView(script: r.script, profile: r.profile)
+                .environment(store)
+                .environment(settings)
+                .environment(router)
+                .environment(rewards)
+                .environment(purchases)
         }
         .sheet(item: $router.sheet) { sheet in
             switch sheet {

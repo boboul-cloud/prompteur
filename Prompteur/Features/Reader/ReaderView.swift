@@ -123,12 +123,21 @@ struct ReaderView: View {
         .onChange(of: engine.phase) { old, new in phaseChanged(from: old, to: new) }
         .onChange(of: engine.coarseWord) { _, w in if isKids { sentenceProgress(word: w) } }
         .sheet(item: $sheet, onDismiss: reloadIfEdited) { s in
-            switch s {
-            case .settings: ReaderSettingsView()
-            case .styles: StylePickerView()
-            case .edit:
-                NavigationStack { EditorView(scriptID: script.id, presentedFromReader: true) }
+            Group {
+                switch s {
+                case .settings: ReaderSettingsView()
+                case .styles: StylePickerView()
+                case .edit:
+                    NavigationStack { EditorView(scriptID: script.id, presentedFromReader: true) }
+                }
             }
+            // Transmis explicitement : sur Mac, une feuille ouverte depuis le
+            // plein écran n'hérite pas toujours de l'environnement.
+            .environment(store)
+            .environment(settingsStore)
+            .environment(router)
+            .environment(rewards)
+            .environment(\.readerProfile, profile)
         }
         // En dernier : le profil doit aussi atteindre les feuilles (réglages, styles).
         .environment(\.readerProfile, profile)
